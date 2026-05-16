@@ -31,6 +31,13 @@ class NotificationCaptureService : NotificationListenerService() {
 
         Log.d(TAG, "Captured notification from ${sbn.packageName}: $title")
 
+        val service = SyncForegroundService.instance
+        if (service != null) {
+            service.publishCapturedNotification(payload)
+            Log.d(TAG, "Delivered via direct callback")
+            return
+        }
+
         val intent = Intent(ACTION_NOTIFICATION_CAPTURED).apply {
             setPackage(packageName)
             putExtra(EXTRA_PACKAGE_NAME, payload.packageName)
@@ -41,6 +48,7 @@ class NotificationCaptureService : NotificationListenerService() {
             putExtra(EXTRA_DEVICE_NAME, payload.deviceName)
         }
         sendBroadcast(intent)
+        Log.d(TAG, "Delivered via broadcast")
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
