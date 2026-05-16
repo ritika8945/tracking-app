@@ -22,6 +22,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class SyncForegroundService : Service() {
@@ -33,6 +36,7 @@ class SyncForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         Log.d(TAG, "Service created")
     }
 
@@ -67,6 +71,7 @@ class SyncForegroundService : Service() {
             },
             onConnectionChanged = { connected ->
                 Log.d(TAG, "Primary connection: $connected")
+                _connectionState.value = connected
                 updateNotification(connected, MqttManager.DeviceRole.PRIMARY)
             }
         )
@@ -81,6 +86,7 @@ class SyncForegroundService : Service() {
             context = applicationContext,
             onConnectionChanged = { connected ->
                 Log.d(TAG, "Secondary connection: $connected")
+                _connectionState.value = connected
                 updateNotification(connected, MqttManager.DeviceRole.SECONDARY)
             }
         )
@@ -90,6 +96,12 @@ class SyncForegroundService : Service() {
         }
 
         registerNotificationReceiver()
+    }
+
+    fun publishCapturedNotification(payload: NotificationPayload) {
+        serviceScope.launch {
+            mqttManager?.publishNotification(payload)
+        }
     }
 
     private fun registerNotificationReceiver() {
@@ -181,6 +193,8 @@ class SyncForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        instance = null
+        _connectionState.value = false
         notificationReceiver?.let {
             try {
                 unregisterReceiver(it)
@@ -196,6 +210,13 @@ class SyncForegroundService : Service() {
         private const val NOTIFICATION_ID = 1001
         const val EXTRA_PAIRING_CODE = "extra_pairing_code"
         const val EXTRA_ROLE = "extra_role"
+
+        private val _connectionState = MutableStateFlow(false)
+        val connectionState: StateFlow<Boolean> = _connectionState.asStateFlow()
+
+        @Volatile
+        var instance: SyncForegroundService? = null
+            private set
 
         fun start(context: Context, pairingCode: String, role: MqttManager.DeviceRole) {
             val intent = Intent(context, SyncForegroundService::class.java).apply {

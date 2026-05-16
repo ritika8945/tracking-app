@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -25,6 +24,8 @@ import com.ritika.notificationsync.ui.theme.NotificationSyncTheme
 import com.ritika.notificationsync.ui.viewmodel.MainViewModel
 
 class MainActivity : ComponentActivity() {
+
+    private var notificationAccessGranted = mutableStateOf(false)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity() {
                 val uiState by viewModel.uiState.collectAsState()
                 val notifications by viewModel.notifications.collectAsState()
                 val notificationCount by viewModel.notificationCount.collectAsState()
-                var hasNotificationAccess by remember { mutableStateOf(isNotificationListenerEnabled()) }
+                val hasNotificationAccess = notificationAccessGranted.value
 
                 if (!uiState.isConfigured) {
                     SetupScreen(
@@ -93,6 +94,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        notificationAccessGranted.value = isNotificationListenerEnabled()
     }
 
     private fun requestNotificationPermissionIfNeeded() {
