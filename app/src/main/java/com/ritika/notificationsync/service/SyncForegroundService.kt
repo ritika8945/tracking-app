@@ -34,9 +34,10 @@ class SyncForegroundService : Service() {
     private var notificationReceiver: BroadcastReceiver? = null
     private val database by lazy { AppDatabase.getDatabase(applicationContext) }
 
+    private var currentRole: MqttManager.DeviceRole? = null
+
     override fun onCreate() {
         super.onCreate()
-        instance = this
         Log.d(TAG, "Service created")
     }
 
@@ -53,9 +54,13 @@ class SyncForegroundService : Service() {
 
         startForeground(NOTIFICATION_ID, createForegroundNotification(role))
 
+        currentRole = role
         when (role) {
             MqttManager.DeviceRole.PRIMARY -> startAsPrimary(pairingCode)
-            MqttManager.DeviceRole.SECONDARY -> startAsSecondary(pairingCode)
+            MqttManager.DeviceRole.SECONDARY -> {
+                instance = this
+                startAsSecondary(pairingCode)
+            }
         }
 
         return START_STICKY
@@ -193,7 +198,9 @@ class SyncForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        instance = null
+        if (currentRole == MqttManager.DeviceRole.SECONDARY) {
+            instance = null
+        }
         _connectionState.value = false
         notificationReceiver?.let {
             try {
